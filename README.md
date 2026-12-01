@@ -92,6 +92,7 @@ safariadblocker/
 │   ├── manifest.json
 │   ├── background.js             # service worker: all declarativeNetRequest logic
 │   ├── content.js                 # cosmetic filtering, pop-up/redirect protection
+│   ├── main-world.js              # page-world window.open guard (no inline script, CSP-safe)
 │   ├── youtube-skip.js            # YouTube-only: ad speed-up/mute (see README section)
 │   ├── popup.html / popup.css / popup.js
 │   ├── elements.html / elements.js  # the hidden-elements manager view
@@ -799,4 +800,4 @@ Found a bug or have a question? Open an issue: https://github.com/ygb4520-cmd/sa
 
 ---
 
-Current extension version: 1.0.8
+Current extension version: 1.0.9

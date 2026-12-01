@@ -99,38 +99,11 @@
     api.storage.local.get(STATE_KEYS).then(applyState);
   });
 
-  // window.open must be overridden in the page's own JS context (not the
-  // isolated content-script world) to have any effect on the page's own
-  // calls, so inject it as an inline <script> rather than run it here.
-  // Gated at call-time via the atb-block-popups class (shared DOM, so
-  // readable from either JS world) rather than piping storage state across
-  // worlds.
-  const MAIN_WORLD_GUARD = `(function () {
-    if (window.__atbOpenGuarded) return;
-    window.__atbOpenGuarded = true;
-    const nativeOpen = window.open;
-    window.open = function (...args) {
-      const enabled = document.documentElement.classList.contains("atb-block-popups");
-      const activation = navigator.userActivation;
-      if (enabled && activation && !activation.isActive) {
-        try {
-          const root = document.documentElement;
-          root.setAttribute("data-atb-popups", String((parseInt(root.getAttribute("data-atb-popups") || "0", 10) || 0) + 1));
-        } catch (e) {}
-        return null;
-      }
-      return nativeOpen.apply(window, args);
-    };
-  })();`;
-
-  function injectMainWorldGuard() {
-    const script = document.createElement("script");
-    script.textContent = MAIN_WORLD_GUARD;
-    (document.head || document.documentElement).appendChild(script);
-    script.remove();
-  }
-
-  injectMainWorldGuard();
+  // The window.open guard lives in main-world.js, which the manifest runs in
+  // the page's own JS world ("world": "MAIN"). It is a separate file rather
+  // than an injected inline <script> because strict page CSPs (e.g. Google
+  // Search) block inline script. It is gated at call-time via the
+  // atb-block-popups class (shared DOM) set by this script.
 
   function stripMetaRefresh() {
     if (!popupProtectionEnabled) return;
