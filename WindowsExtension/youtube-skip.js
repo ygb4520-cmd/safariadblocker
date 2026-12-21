@@ -38,8 +38,10 @@
 (function () {
   const api = window.browser || window.chrome;
   const IS_PRIME = /(^|\.)primevideo\.com$/.test(location.hostname) || /(^|\.)amazon\.[a-z.]+$/.test(location.hostname);
-  const PRIME_AD_SELECTOR = ".atvwebplayersdk-adtimeindicator-text, .atvwebplayersdk-ad-timer, [class*='adTimeIndicator'], [class*='ad-timer-text']";
-  const PRIME_VIDEO_SELECTOR = ".webPlayerSDKContainer video, .webPlayerContainer video, video";
+  const PRIME_AD_SELECTOR = ".atvwebplayersdk-adtimeindicator-text, .atvwebplayersdk-ad-timer, .atvwebplayersdk-adtimeindicator-container, [class*='adTimeIndicator'], [class*='AdTimeIndicator'], [class*='ad-timer'], [class*='adTimer'], [class*='AdTimer'], [class*='ad-badge'], [class*='adBadge']";
+  // Text of the ad indicator, e.g. "Ad 1 of 2", "Ad 0:25", "Ads: 1 of 3".
+  const PRIME_AD_TEXT = /^\s*ads?\b[\s:·•\-–]*(\d|$)/i;
+  const PRIME_VIDEO_SELECTOR = "video";
 
   const SKIP_SELECTOR = ".ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern";
   const AD_SHOWING_CLASSES = ["ad-showing", "ad-interrupting"];
@@ -82,11 +84,42 @@
     api.storage.local.get(STATE_KEYS).then(applyState);
   });
 
+  // offsetParent is null for position:fixed elements (Prime's player overlay
+  // uses them), so test real visibility via client rects instead.
+  function isShown(el) {
+    if (!el || !el.getClientRects().length) return false;
+    const cs = getComputedStyle(el);
+    return cs.visibility !== "hidden" && cs.display !== "none" && cs.opacity !== "0";
+  }
+
+  function primeAdShowing() {
+    const nodes = document.querySelectorAll(PRIME_AD_SELECTOR);
+    for (const n of nodes) {
+      if (!isShown(n)) continue;
+      const t = (n.textContent || "").trim();
+      // Class-name hits can be empty containers or unrelated; require ad-like text.
+      if (t && t.length < 60 && PRIME_AD_TEXT.test(t)) return true;
+    }
+    return false;
+  }
+
+  // Prime can have several <video> elements; act on the one that is playing
+  // and largest, which is the one on screen.
+  function primeVideo() {
+    let best = null;
+    let bestArea = 0;
+    for (const v of document.querySelectorAll(PRIME_VIDEO_SELECTOR)) {
+      const r = v.getBoundingClientRect();
+      const area = r.width * r.height;
+      if (area > bestArea) { best = v; bestArea = area; }
+    }
+    return best;
+  }
+
   function primeTick() {
-    const video = document.querySelector(PRIME_VIDEO_SELECTOR);
+    const adShowing = primeAdShowing();
+    const video = (altered && alteredVideo) || primeVideo();
     if (!video) return;
-    const indicator = document.querySelector(PRIME_AD_SELECTOR);
-    const adShowing = !!indicator && indicator.offsetParent !== null;
     if (adShowing) {
       if (!altered) {
         previousMuted = video.muted;
@@ -98,6 +131,7 @@
         restore();
         return;
       }
+      // Re-assert every tick: Prime's player resets rate/mute on its own.
       video.muted = true;
       try { video.playbackRate = AD_PLAYBACK_RATE; } catch (_e) { /* player may clamp or reject */ }
     } else if (altered) {
@@ -146,5 +180,5 @@
   // it fresh each tick (instead of caching a reference) naturally survives
   // navigation too, and a cheap 250ms class-check poll is simpler and more
   // robust than reasoning about which mutations to watch for.
-  setInterval(tick, 250);
+  setInterval(tick, IS_PRIME ? 100 : 250);
 })();
