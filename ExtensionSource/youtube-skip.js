@@ -93,6 +93,12 @@
   }
 
   function primeAdShowing() {
+    // Prime shows the countdown (e.g. "1:19") in its own element, separate
+    // from the "Ad" label, so check it first.
+    for (const n of document.querySelectorAll(".atvwebplayersdk-ad-timer-remaining-time")) {
+      const m = (n.textContent || "").trim().match(/^(\d+):(\d{2})$/);
+      if (m && (+m[1] > 0 || +m[2] > 0) && isShown(n)) return true;
+    }
     const nodes = document.querySelectorAll(PRIME_AD_SELECTOR);
     for (const n of nodes) {
       if (!isShown(n)) continue;
