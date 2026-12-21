@@ -462,6 +462,18 @@ async function checkForRuleUpdate() {
   if (now - lastRuleCheckAt < RULE_CHECK_MIN_INTERVAL_MS) return;
   lastRuleCheckAt = now;
   try {
+    // A newer release copied over this folder (updater/update-extension.ps1):
+    // the manifest on disk no longer matches the one that is loaded.
+    const disk = await (await fetch(api.runtime.getURL("manifest.json"), { cache: "no-store" })).json();
+    if (disk.version !== api.runtime.getManifest().version) {
+      const { reloadedForVersion } = await api.storage.local.get("reloadedForVersion");
+      // Only try once per version, so this can't loop.
+      if (reloadedForVersion !== disk.version) {
+        await api.storage.local.set({ reloadedForVersion: disk.version });
+        api.runtime.reload();
+        return;
+      }
+    }
     const res = await fetch(api.runtime.getURL("rules/meta.json"), { cache: "no-store" });
     if (!res.ok) return;
     const signature = await res.text();
@@ -482,7 +494,7 @@ api.runtime.onInstalled.addListener(async () => {
   // Ignore the update-check bookkeeping key: it can be written (at service
   // worker start) before this first-install handler runs, and must not make
   // a brand-new install look like it already has saved settings.
-  const settingKeys = Object.keys(stored).filter((k) => k !== RULE_META_SIGNATURE_KEY);
+  const settingKeys = Object.keys(stored).filter((k) => k !== RULE_META_SIGNATURE_KEY && k !== "reloadedForVersion");
   if (settingKeys.length === 0) {
     await setState(DEFAULT_STATE);
   }
