@@ -100,8 +100,24 @@
       // Class-name hits can be empty containers or unrelated; require ad-like text.
       if (t && t.length < 60 && PRIME_AD_TEXT.test(t)) return true;
     }
-    return false;
+    // Fallback: Prime's class names change often, so also look at small leaf
+    // elements inside any player SDK container whose text looks like an ad
+    // indicator. Throttled because it scans more nodes.
+    const now = Date.now();
+    if (now - lastScan < 500) return lastScanResult;
+    lastScan = now;
+    lastScanResult = false;
+    const leaves = document.querySelectorAll("[class*='atvwebplayersdk'] span, [class*='atvwebplayersdk'] div, [class*='webPlayer'] span, [class*='webPlayer'] div");
+    for (const n of leaves) {
+      if (n.children.length) continue;
+      const t = (n.textContent || "").trim();
+      if (t && t.length < 40 && PRIME_AD_TEXT.test(t) && isShown(n)) { lastScanResult = true; break; }
+    }
+    return lastScanResult;
   }
+
+  let lastScan = 0;
+  let lastScanResult = false;
 
   // Prime can have several <video> elements; act on the one that is playing
   // and largest, which is the one on screen.
@@ -134,6 +150,12 @@
       // Re-assert every tick: Prime's player resets rate/mute on its own.
       video.muted = true;
       try { video.playbackRate = AD_PLAYBACK_RATE; } catch (_e) { /* player may clamp or reject */ }
+      // Prime may cap the rate, so also jump a short ad (< 3 min) to its end.
+      // The length guard keeps this from ever seeking the real show.
+      const d = video.duration;
+      if (isFinite(d) && d > 1 && d < 180 && video.currentTime < d - 0.5) {
+        try { video.currentTime = d - 0.25; } catch (_e) { /* ignore */ }
+      }
     } else if (altered) {
       restore();
     }
