@@ -569,6 +569,10 @@ Not blocked, deliberately:
   from the Ads/Trackers rulesets, since many redirect scripts are served
   from domains already in `rules/ads.json`.
 
+### Prime Video ad mitigation
+
+`youtube-skip.js` also runs on `primevideo.com` and `amazon.*` pages and applies the same mute + speed-up trick while Prime's "Ad 1 of N" indicator is on screen, restoring normal speed and volume as soon as it disappears. It does no network blocking (Prime stitches ads into the stream). Experimental: the selectors were written without live access to Prime markup and may need adjusting. It shares the "YouTube Ad Skip" toggle.
+
 ### YouTube ad mitigation
 
 `youtube-skip.js` runs only on `youtube.com`/`m.youtube.com` and does

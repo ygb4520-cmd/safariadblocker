@@ -27,8 +27,19 @@
 // against YouTube's live markup as of writing: #movie_player gets classes
 // "ad-showing"/"ad-interrupting" while an ad plays.
 
+// Prime Video (primevideo.com, amazon.*/gp/video, amazon.*/*/dp/ video pages)
+// uses the same strategy: while the player's ad-time indicator ("Ad 1 of 2")
+// is on screen, mute and speed up the video, then restore the moment it is
+// gone. There is no network blocking -- Prime stitches ads into the same
+// stream as the show. NOT verified against live Prime markup (written
+// without access to an Amazon account); selectors are best-effort and may need
+// adjusting, same caveat as YouTube above.
+
 (function () {
   const api = window.browser || window.chrome;
+  const IS_PRIME = /(^|\.)primevideo\.com$/.test(location.hostname) || /(^|\.)amazon\.[a-z.]+$/.test(location.hostname);
+  const PRIME_AD_SELECTOR = ".atvwebplayersdk-adtimeindicator-text, .atvwebplayersdk-ad-timer, [class*='adTimeIndicator'], [class*='ad-timer-text']";
+  const PRIME_VIDEO_SELECTOR = ".webPlayerSDKContainer video, .webPlayerContainer video, video";
 
   const SKIP_SELECTOR = ".ytp-skip-ad-button, .ytp-ad-skip-button, .ytp-ad-skip-button-modern";
   const AD_SHOWING_CLASSES = ["ad-showing", "ad-interrupting"];
@@ -48,8 +59,11 @@
     return state.youtubeAdSkip !== false && !paused;
   }
 
+  let alteredVideo = null;
+
   function restore() {
-    const video = document.querySelector("#movie_player video");
+    const video = alteredVideo || document.querySelector("#movie_player video");
+    alteredVideo = null;
     if (video) {
       video.muted = previousMuted;
       video.playbackRate = previousRate;
@@ -68,8 +82,32 @@
     api.storage.local.get(STATE_KEYS).then(applyState);
   });
 
+  function primeTick() {
+    const video = document.querySelector(PRIME_VIDEO_SELECTOR);
+    if (!video) return;
+    const indicator = document.querySelector(PRIME_AD_SELECTOR);
+    const adShowing = !!indicator && indicator.offsetParent !== null;
+    if (adShowing) {
+      if (!altered) {
+        previousMuted = video.muted;
+        previousRate = video.playbackRate;
+        alteredVideo = video;
+        altered = true;
+        alteredAt = Date.now();
+      } else if (Date.now() - alteredAt > MAX_ALTERED_MS) {
+        restore();
+        return;
+      }
+      video.muted = true;
+      try { video.playbackRate = AD_PLAYBACK_RATE; } catch (_e) { /* player may clamp or reject */ }
+    } else if (altered) {
+      restore();
+    }
+  }
+
   function tick() {
     if (!enabled) return;
+    if (IS_PRIME) { primeTick(); return; }
 
     const player = document.getElementById("movie_player");
     if (!player) return;
