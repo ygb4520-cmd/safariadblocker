@@ -56,6 +56,7 @@ const DEFAULT_STATE = {
   customPatterns: [], // array of raw pattern strings, e.g. "example.com" or "||ads.example.com^"
   pausedDomains: [], // array of hostnames currently whitelisted
   popupRedirectProtection: true, // content.js: window.open guard + meta-refresh stripping
+  primeAdSpeed: 1, // Prime Video ad speed multiplier 1-4 (x16 base rate)
   youtubeAdSkip: true, // youtube-skip.js: auto-click Skip Ad + mute through unskippable ads
   referrerPrivacy: true, // strips the Referer header on third-party requests
   customCosmeticRules: [], // array of {hostname, selector} -- picked via the popup's element picker
@@ -842,6 +843,12 @@ async function handleMessage(message) {
       return { ok: true };
     }
 
+    case "SET_PRIME_AD_SPEED": {
+      const v = Number(message.value);
+      await setState({ primeAdSpeed: v >= 1 && v <= 4 ? Math.floor(v) : 1 });
+      return { ok: true };
+    }
+
     case "SET_YOUTUBE_SKIP_ENABLED": {
       // Same as above -- youtube-skip.js reads this straight from storage.
       await setState({ youtubeAdSkip: message.enabled });
@@ -902,6 +909,9 @@ async function handleMessage(message) {
       }
       if (typeof incoming.popupRedirectProtection === "boolean") {
         sanitized.popupRedirectProtection = incoming.popupRedirectProtection;
+      }
+      if (Number.isInteger(incoming.primeAdSpeed) && incoming.primeAdSpeed >= 1 && incoming.primeAdSpeed <= 4) {
+        sanitized.primeAdSpeed = incoming.primeAdSpeed;
       }
       if (typeof incoming.youtubeAdSkip === "boolean") {
         sanitized.youtubeAdSkip = incoming.youtubeAdSkip;

@@ -54,7 +54,9 @@
   let previousMuted = false;
   let previousRate = 1;
 
-  const STATE_KEYS = ["youtubeAdSkip", "pausedDomains"];
+  const STATE_KEYS = ["youtubeAdSkip", "pausedDomains", "primeAdSpeed"];
+  // Prime Video ad speed: 1 = current speed (16x), 2 = double, 3 = triple, 4 = quadruple.
+  let primeSpeedMult = 1;
 
   function computeEnabled(state) {
     const paused = (state.pausedDomains || []).includes(location.hostname);
@@ -75,6 +77,8 @@
 
   function applyState(state) {
     enabled = computeEnabled(state);
+    const m = Number(state.primeAdSpeed);
+    primeSpeedMult = m >= 1 && m <= 4 ? Math.floor(m) : 1;
     if (!enabled && altered) restore();
   }
 
@@ -155,7 +159,11 @@
       }
       // Re-assert every tick: Prime's player resets rate/mute on its own.
       video.muted = true;
-      try { video.playbackRate = AD_PLAYBACK_RATE; } catch (_e) { /* player may clamp or reject */ }
+      // Multiplied rate can exceed the browser limit and throw, so fall back
+      // to the base rate if the higher one is rejected.
+      try { video.playbackRate = AD_PLAYBACK_RATE * primeSpeedMult; } catch (_e) {
+        try { video.playbackRate = AD_PLAYBACK_RATE; } catch (_e2) { /* player may clamp or reject */ }
+      }
       // Prime may cap the rate, so also jump a short ad (< 3 min) to its end.
       // The length guard keeps this from ever seeking the real show.
       const d = video.duration;

@@ -9,6 +9,7 @@ const toggleFmhy = document.getElementById("toggle-fmhy");
 const toggleCustom = document.getElementById("toggle-custom");
 const togglePopupRedirect = document.getElementById("toggle-popup-redirect");
 const toggleYoutubeSkip = document.getElementById("toggle-youtube-skip");
+const primeAdSpeed = document.getElementById("prime-ad-speed");
 const toggleReferrerPrivacy = document.getElementById("toggle-referrer-privacy");
 const togglePause = document.getElementById("toggle-pause");
 const siteLabel = document.getElementById("siteLabel");
@@ -123,6 +124,7 @@ async function init() {
   toggleCustom.checked = !!state.rulesetsEnabled.custom;
   togglePopupRedirect.checked = state.popupRedirectProtection !== false;
   toggleYoutubeSkip.checked = state.youtubeAdSkip !== false;
+  primeAdSpeed.value = String(state.primeAdSpeed || 1);
   toggleReferrerPrivacy.checked = state.referrerPrivacy !== false;
 
   if (activeHostname) {
@@ -168,6 +170,10 @@ toggleCustom.addEventListener("change", () => {
 
 togglePopupRedirect.addEventListener("change", () => {
   send({ type: "SET_POPUP_PROTECTION_ENABLED", enabled: togglePopupRedirect.checked });
+});
+
+primeAdSpeed.addEventListener("change", () => {
+  send({ type: "SET_PRIME_AD_SPEED", value: Number(primeAdSpeed.value) });
 });
 
 toggleYoutubeSkip.addEventListener("change", () => {
