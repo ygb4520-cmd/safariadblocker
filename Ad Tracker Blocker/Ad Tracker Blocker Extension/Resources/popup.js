@@ -124,7 +124,14 @@ async function init() {
   toggleCustom.checked = !!state.rulesetsEnabled.custom;
   togglePopupRedirect.checked = state.popupRedirectProtection !== false;
   toggleYoutubeSkip.checked = state.youtubeAdSkip !== false;
-  showPrimeSpeed(state.primeAdSpeed || 1);
+  // Read the saved speed straight from storage (the source of truth) so the
+  // highlighted button can't depend on the background worker's reply.
+  let savedSpeed = state.primeAdSpeed || 1;
+  try {
+    const direct = await api.storage.local.get({ primeAdSpeed: savedSpeed });
+    savedSpeed = Number(direct.primeAdSpeed) || savedSpeed;
+  } catch (_e) { /* fall back to the background's copy */ }
+  showPrimeSpeed(savedSpeed);
   toggleReferrerPrivacy.checked = state.referrerPrivacy !== false;
 
   if (activeHostname) {
@@ -189,7 +196,17 @@ primeAdSpeed.addEventListener("click", async (e) => {
   const value = Number(btn.dataset.speed);
   showPrimeSpeed(value);
   currentState.primeAdSpeed = value;
-  await send({ type: "SET_PRIME_AD_SPEED", value });
+  // Save directly from the popup first (does not depend on the background
+  // worker being awake), then tell the background too, then read it back.
+  try { await api.storage.local.set({ primeAdSpeed: value }); } catch (_e) { /* background save below */ }
+  try { await send({ type: "SET_PRIME_AD_SPEED", value }); } catch (_e) { /* direct save above */ }
+  try {
+    const back = await api.storage.local.get({ primeAdSpeed: 1 });
+    if (Number(back.primeAdSpeed) !== value) {
+      showPrimeSpeed(Number(back.primeAdSpeed) || 1);
+      importStatus.textContent = "Could not save the Prime Video speed.";
+    }
+  } catch (_e) { /* ignore */ }
 });
 
 toggleYoutubeSkip.addEventListener("change", () => {
