@@ -124,7 +124,7 @@ async function init() {
   toggleCustom.checked = !!state.rulesetsEnabled.custom;
   togglePopupRedirect.checked = state.popupRedirectProtection !== false;
   toggleYoutubeSkip.checked = state.youtubeAdSkip !== false;
-  primeAdSpeed.value = String(state.primeAdSpeed || 1);
+  showPrimeSpeed(state.primeAdSpeed || 1);
   toggleReferrerPrivacy.checked = state.referrerPrivacy !== false;
 
   if (activeHostname) {
@@ -172,8 +172,24 @@ togglePopupRedirect.addEventListener("change", () => {
   send({ type: "SET_POPUP_PROTECTION_ENABLED", enabled: togglePopupRedirect.checked });
 });
 
-primeAdSpeed.addEventListener("change", () => {
-  send({ type: "SET_PRIME_AD_SPEED", value: Number(primeAdSpeed.value) });
+// Segmented buttons instead of a <select>: Safari closes the extension popup
+// when a native dropdown opens, so the choice was never saved.
+function showPrimeSpeed(value) {
+  const v = Number(value);
+  for (const b of primeAdSpeed.querySelectorAll(".seg-btn")) {
+    const on = Number(b.dataset.speed) === v;
+    b.classList.toggle("active", on);
+    b.setAttribute("aria-checked", on ? "true" : "false");
+  }
+}
+
+primeAdSpeed.addEventListener("click", async (e) => {
+  const btn = e.target.closest(".seg-btn");
+  if (!btn) return;
+  const value = Number(btn.dataset.speed);
+  showPrimeSpeed(value);
+  currentState.primeAdSpeed = value;
+  await send({ type: "SET_PRIME_AD_SPEED", value });
 });
 
 toggleYoutubeSkip.addEventListener("change", () => {

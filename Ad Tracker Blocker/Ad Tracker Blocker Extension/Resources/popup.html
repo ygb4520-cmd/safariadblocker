@@ -57,15 +57,15 @@
       <span>YouTube & Prime Video Ad Skip</span>
       <input type="checkbox" id="toggle-youtube-skip" />
     </label>
-    <label class="switch-row">
+    <div class="switch-row speed-row">
       <span>Prime Video ad speed</span>
-      <select id="prime-ad-speed">
-        <option value="1">1x (current)</option>
-        <option value="2">2x (double)</option>
-        <option value="3">3x (triple)</option>
-        <option value="4">4x (quadruple)</option>
-      </select>
-    </label>
+      <div class="seg" id="prime-ad-speed" role="radiogroup" aria-label="Prime Video ad speed">
+        <button type="button" class="seg-btn" data-speed="1" role="radio">1x</button>
+        <button type="button" class="seg-btn" data-speed="2" role="radio">2x</button>
+        <button type="button" class="seg-btn" data-speed="3" role="radio">3x</button>
+        <button type="button" class="seg-btn" data-speed="4" role="radio">4x</button>
+      </div>
+    </div>
     <label class="switch-row">
       <span>Referrer Privacy</span>
       <input type="checkbox" id="toggle-referrer-privacy" />
